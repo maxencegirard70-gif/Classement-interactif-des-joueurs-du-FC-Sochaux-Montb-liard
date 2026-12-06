@@ -127,7 +127,7 @@
     ];
 
     // Les effectifs seront ajoutés dans la prochaine étape.
-    const players = [];
+    let players = [];
 
     const selectedGroups = new Set(categories.map(g => g.id));
     const excludedPlayers = new Set();
@@ -229,6 +229,20 @@
 
     renderGroups();
     updateCount();
+    fetch("./players.json")
+  .then(response => {
+    if (!response.ok) throw new Error("Fichier introuvable");
+    return response.json();
+  })
+  .then(data => {
+    players = data.players;
+    renderGroups();
+    updateCount();
+  })
+  .catch(error => {
+    console.error(error);
+    alert("Impossible de charger les effectifs.");
+  });
   </script>
 </body>
 </html>

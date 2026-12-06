@@ -1,92 +1,138 @@
 
 /* FCSM PLAYER SORTER
-   Moteur de tri fusion avec égalités */
+   Moteur de tri fusion avec égalités et annulation */
 
-export async function mergeSort(players, askDuel) {
-  const history = [];
-  let comparisons = 0;
+export function createSession(players, savedAnswers = []) {
+  let answers = [...savedAnswers];
 
-  async function sort(list) {
-    if (list.length <= 1) return list;
-
-    const middle = Math.floor(list.length / 2);
-    const left = await sort(list.slice(0, middle));
-    const right = await sort(list.slice(middle));
-
-    return merge(left, right);
+  function pairKey(a, b) {
+    return [a.id, b.id].sort().join("|");
   }
 
-  async function merge(left, right) {
-    const result = [];
-    let i = 0;
-    let j = 0;
+  function calculate() {
+    const decisions = new Map(
+      answers.map(item => [pairKey(item.a, item.b), item.choice])
+    );
 
-    while (i < left.length && j < right.length) {
-      const a = left[i];
-      const b = right[j];
+    function sort(list) {
+      if (list.length <= 1) return { result: list };
 
-      const choice = await askDuel(a, b);
+      const middle = Math.floor(list.length / 2);
+      const left = sort(list.slice(0, middle));
+      if (left.pending) return left;
 
-      history.push({
-        playerA: a,
-        playerB: b,
-        choice
-      });
+      const right = sort(list.slice(middle));
+      if (right.pending) return right;
 
-      comparisons++;
+      const result = [];
+      let i = 0;
+      let j = 0;
 
-      if (choice === "a") {
-        result.push(left[i++]);
-      } else if (choice === "b") {
-        result.push(right[j++]);
-      } else if (choice === "tie") {
-        result.push(left[i++], right[j++]);
-      } else {
-        throw new Error("Réponse de duel invalide");
+      while (i < left.result.length && j < right.result.length) {
+        const a = left.result[i];
+        const b = right.result[j];
+        const choice = decisions.get(pairKey(a, b));
+
+        if (!choice) {
+          return { pending: { a, b }, result: null };
+        }
+
+        if (choice === "a") {
+          result.push(a);
+          i++;
+        } else if (choice === "b") {
+          result.push(b);
+          j++;
+        } else if (choice === "tie") {
+          result.push(a, b);
+          i++;
+          j++;
+        }
       }
+
+      return {
+        result: result.concat(
+          left.result.slice(i),
+          right.result.slice(j)
+        )
+      };
     }
 
-    return result.concat(left.slice(i), right.slice(j));
+    const sorted = sort([...players]);
+
+    if (sorted.pending) {
+      return { done: false, duel: sorted.pending };
+    }
+
+    return {
+      done: true,
+      ranking: buildRanking(sorted.result, answers)
+    };
   }
 
-  const ranking = await sort([...players]);
+  function buildRanking(sorted, history) {
+    const tiedPairs = new Set(
+      history
+        .filter(item => item.choice === "tie")
+        .map(item => pairKey(item.a, item.b))
+    );
 
-  return {
-    ranking,
-    history,
-    comparisons
-  };
-}
+    const results = [];
+    let rank = 1;
 
-export function buildRanking(sortedPlayers, history) {
-  const ties = new Set();
-
-  history.forEach(({playerA, playerB, choice}) => {
-    if (choice === "tie") {
-      ties.add(
-        [playerA.id, playerB.id].sort().join("|")
-      );
-    }
-  });
-
-  const results = [];
-  let rank = 1;
-
-  sortedPlayers.forEach((player, index) => {
-    if (index > 0) {
-      const previous = sortedPlayers[index - 1];
-      const key = [previous.id, player.id].sort().join("|");
-
-      if (!ties.has(key)) {
-        rank = index + 1;
+    sorted.forEach((player, index) => {
+      if (index > 0) {
+        const previous = sorted[index - 1];
+        if (!tiedPairs.has(pairKey(previous, player))) {
+          rank = index + 1;
+        }
       }
-    }
 
-    results.push({
-      rank,
-      player
+      results.push({ rank, player });
     });
-  });
 
-  return results;
+    return results;
+  }
+
+  function getState() {
+    return {
+      ...calculate(),
+      answers: [...answers],
+      comparisons: answers.length,
+      totalPlayers: players.length
+    };
+  }
+
+  function choose(choice) {
+    const state = calculate();
+
+    if (state.done || !state.duel) {
+      throw new Error("Aucun duel en attente");
+    }
+
+    if (!["a", "b", "tie"].includes(choice)) {
+      throw new Error("Choix invalide");
+    }
+
+    answers.push({
+      a: state.duel.a,
+      b: state.duel.b,
+      choice
+    });
+
+    return getState();
+  }
+
+  function undo() {
+    if (!answers.length) return getState();
+    answers.pop();
+    return getState();
+  }
+
+  function reset() {
+    answers = [];
+    return getState();
+  }
+
+  return { getState, choose, undo, reset };
 }

@@ -2,247 +2,351 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#092b59">
-  <title>FCSM Player Sorter</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f3f5f8;
-      color: #17243a;
-    }
-    header {
-      background: #092b59;
-      color: white;
-      text-align: center;
-      padding: 32px 16px;
-      border-bottom: 7px solid #f5cf25;
-    }
-    header h1 {
-      margin: 0;
-      color: #f5cf25;
-      font-size: clamp(26px, 6vw, 42px);
-    }
-    header p { margin-bottom: 0; }
-    main {
-      max-width: 760px;
-      margin: 28px auto;
-      padding: 0 16px;
-    }
-    .panel {
-      background: white;
-      padding: 24px;
-      border-radius: 16px;
-      margin-bottom: 18px;
-      box-shadow: 0 3px 14px #0000000c;
-    }
-    .group {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 15px;
-      border: 1px solid #dce2ea;
-      border-radius: 10px;
-      margin: 10px 0;
-      cursor: pointer;
-    }
-    button {
-      background: #092b59;
-      color: white;
-      border: 0;
-      padding: 13px 20px;
-      border-radius: 9px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    button:disabled { opacity: .4; cursor: not-allowed; }
-    .yellow { background: #f5cf25; color: #092b59; }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .hidden { display: none; }
-    input[type="search"] {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #ccd4df;
-      border-radius: 9px;
-      margin: 12px 0;
-    }
-    .player {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 9px 0;
-      border-bottom: 1px solid #eee;
-    }
-    footer { text-align: center; padding: 24px; color: #657187; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#092b59">
+<title>FCSM Player Sorter</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f3f7;color:#17243a;font-family:Arial,sans-serif}
+header{background:#092b59;color:white;text-align:center;padding:27px 15px;border-bottom:7px solid #f5cf25}
+header h1{margin:0;color:#f5cf25;font-size:clamp(25px,6vw,40px)}
+header p{margin:8px 0 0}
+main{max-width:850px;margin:25px auto;padding:0 14px}
+.panel{background:white;padding:22px;border-radius:16px;margin-bottom:18px;box-shadow:0 3px 14px #0001}
+.hidden{display:none!important}
+button{border:0;border-radius:9px;padding:12px 17px;background:#092b59;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+.yellow{background:#f5cf25;color:#092b59}
+.secondary{background:#e8edf4;color:#17243a}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.group{display:flex;align-items:center;justify-content:space-between;padding:14px;border:1px solid #dce2ea;border-radius:10px;margin:9px 0}
+input[type=search]{width:100%;padding:12px;border:1px solid #ccd4df;border-radius:9px;margin:12px 0}
+.player{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee}
+.player small{color:#718096}
+.duels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.duel{border:2px solid #e3e8ef;border-radius:14px;padding:15px;text-align:center}
+.duel .avatar{width:100%;aspect-ratio:1/1;max-height:210px;background:#092b59;color:#f5cf25;border-radius:10px;display:grid;place-items:center;font-size:48px;font-weight:bold;margin-bottom:12px}
+.duel h3{font-size:17px;min-height:40px}
+.duel button{width:100%}
+.progress{height:8px;background:#e8edf4;border-radius:8px;overflow:hidden;margin:12px 0}
+.progress span{display:block;height:100%;background:#f5cf25;width:0}
+.center{text-align:center}
+.result-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eee}
+.rank{font-size:20px;font-weight:bold;color:#092b59;min-width:40px}
+footer{text-align:center;color:#718096;padding:25px}
+@media(max-width:500px){.panel{padding:16px}.duel{padding:9px}.duel h3{font-size:14px}}
+</style>
 </head>
 <body>
-  <header>
-    <h1>FCSM PLAYER SORTER</h1>
-    <p>Classe ton effectif du FC Sochaux-Montbéliard</p>
-  </header>
+<header>
+<h1>FCSM PLAYER SORTER</h1>
+<p>Classe ton effectif du FC Sochaux-Montbéliard 💛💙</p>
+</header>
 
-  <main>
-    <section class="panel" id="group-screen">
-      <h2>1. Choisis tes groupes</h2>
-      <p>Sélectionne les catégories à intégrer au classement.</p>
-      <div id="groups"></div>
-      <button class="yellow" id="next">Choisir les joueurs</button>
-    </section>
+<main>
+<section class="panel" id="loading">
+<h2>Chargement des effectifs...</h2>
+<p id="load-message">Connexion à la base de données des joueurs.</p>
+</section>
 
-    <section class="panel hidden" id="player-screen">
-      <h2>2. Personnalise ton effectif</h2>
-      <input id="search" type="search"
-        placeholder="Rechercher un joueur...">
-      <div class="actions">
-        <button id="select-all">Tout sélectionner</button>
-        <button id="deselect-all">Tout retirer</button>
-      </div>
-      <div id="players"></div>
-      <p id="count"></p>
-      <div class="actions">
-        <button id="back">Retour</button>
-        <button class="yellow" id="start">Lancer le classement</button>
-      </div>
-    </section>
+<section class="panel hidden" id="group-screen">
+<h2>1. Choisis tes groupes</h2>
+<p>Sélectionne les catégories que tu souhaites intégrer.</p>
+<div id="groups"></div>
+<div class="actions">
+<button class="yellow" id="next">Choisir les joueurs</button>
+</div>
+</section>
 
-    <section class="panel hidden" id="game-screen">
-      <h2>3. Ton classement</h2>
-      <p>Le moteur de comparaison sera activé avec les effectifs vérifiés.</p>
-      <p id="game-info"></p>
-    </section>
-  </main>
+<section class="panel hidden" id="player-screen">
+<h2>2. Personnalise ton effectif</h2>
+<input id="search" type="search" placeholder="Rechercher un joueur...">
+<div class="actions">
+<button class="secondary" id="select-all">Tout sélectionner</button>
+<button class="secondary" id="deselect-all">Tout retirer</button>
+</div>
+<div id="players"></div>
+<p id="count"></p>
+<div class="actions">
+<button class="secondary" id="back">Retour</button>
+<button class="yellow" id="start">Lancer le classement</button>
+</div>
+</section>
 
-  <footer>Allez Sochaux ! 💛💙</footer>
+<section class="panel hidden" id="game-screen">
+<div class="center">
+<h2>Qui préfères-tu ?</h2>
+<p id="game-count"></p>
+</div>
+<div class="progress"><span id="progress"></span></div>
+<div class="duels">
+<div class="duel">
+<div class="avatar" id="avatar-a">A</div>
+<h3 id="name-a"></h3>
+<p id="position-a"></p>
+<button id="choose-a">Je préfère lui</button>
+</div>
+<div class="duel">
+<div class="avatar" id="avatar-b">B</div>
+<h3 id="name-b"></h3>
+<p id="position-b"></p>
+<button id="choose-b">Je préfère lui</button>
+</div>
+</div>
+<div class="center">
+<button class="yellow" id="tie">ÉGALITÉ</button>
+</div>
+<div class="actions">
+<button class="secondary" id="undo">← Duel précédent</button>
+<button class="secondary" id="quit">Quitter la partie</button>
+</div>
+</section>
 
-  <script>
-    const categories = [
-      { id: "pro", name: "Équipe première" },
-      { id: "espoirs", name: "Groupe Espoirs" },
-      { id: "u19", name: "U19" },
-      { id: "u17", name: "U17" }
-    ];
+<section class="panel hidden" id="result-screen">
+<h2 class="center">Ton classement FCSM 🏆</h2>
+<p class="center" id="result-count"></p>
+<div id="ranking"></div>
+<div class="actions">
+<button class="yellow" id="new-ranking">Nouveau classement</button>
+<button class="secondary" id="copy-ranking">Copier le classement</button>
+</div>
+</section>
+</main>
 
-    // Les effectifs seront ajoutés dans la prochaine étape.
-    let players = [];
+<footer>Allez Sochaux ! 💛💙</footer>
 
-    const selectedGroups = new Set(categories.map(g => g.id));
-    const excludedPlayers = new Set();
+<script type="module">
+import { createSession } from "./sorter.js";
 
-    const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id);
+const STORAGE = "fcsm-player-sorter-v1";
+let database;
+let selectedGroups = new Set();
+let excludedPlayers = new Set();
+let session = null;
+let activePlayers = [];
 
-    function show(id) {
-      ["group-screen", "player-screen", "game-screen"]
-        .forEach(screen => $(screen).classList.add("hidden"));
-      $(id).classList.remove("hidden");
-    }
+function show(id) {
+  ["loading","group-screen","player-screen","game-screen","result-screen"]
+    .forEach(x => $(x).classList.add("hidden"));
+  $(id).classList.remove("hidden");
+}
 
-    function renderGroups() {
-      $("groups").innerHTML = categories.map(g => `
-        <label class="group">
-          <span>${g.name}</span>
-          <input type="checkbox" value="${g.id}"
-            ${selectedGroups.has(g.id) ? "checked" : ""}>
-        </label>
-      `).join("");
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
 
-      $("groups").querySelectorAll("input").forEach(input => {
-        input.addEventListener("change", () => {
-          input.checked
-            ? selectedGroups.add(input.value)
-            : selectedGroups.delete(input.value);
-        });
-      });
-    }
+function save() {
+  if (!session) return;
+  localStorage.setItem(STORAGE, JSON.stringify({
+    players: activePlayers.map(p => p.id),
+    answers: session.getState().answers
+  }));
+}
 
-    function renderPlayers() {
-      const query = $("search").value.toLowerCase();
-      const filtered = players.filter(p =>
-        selectedGroups.has(p.group) &&
-        p.name.toLowerCase().includes(query)
-      );
+function renderGroups() {
+  $("groups").innerHTML = database.groups.map(g => {
+    const count = database.players.filter(p => p.group === g.id).length;
+    return `<label class="group">
+      <span><strong>${escapeHTML(g.name)}</strong><br><small>${count} joueurs</small></span>
+      <input type="checkbox" value="${escapeHTML(g.id)}"
+      ${selectedGroups.has(g.id) ? "checked" : ""}>
+    </label>`;
+  }).join("");
 
-      $("players").innerHTML = filtered.map(p => `
-        <label class="player">
-          <input type="checkbox" data-id="${p.id}"
-            ${!excludedPlayers.has(p.id) ? "checked" : ""}>
-          <span>${p.name}</span>
-        </label>
-      `).join("");
-
-      $("players").querySelectorAll("input").forEach(input => {
-        input.addEventListener("change", () => {
-          input.checked
-            ? excludedPlayers.delete(input.dataset.id)
-            : excludedPlayers.add(input.dataset.id);
-          updateCount();
-        });
-      });
-      updateCount();
-    }
-
-    function updateCount() {
-      const count = players.filter(p =>
-        selectedGroups.has(p.group) &&
-        !excludedPlayers.has(p.id)
-      ).length;
-      $("count").textContent = count + " joueur(s) sélectionné(s)";
-      $("start").disabled = count < 2;
-    }
-
-    $("next").onclick = () => {
-      if (!selectedGroups.size) {
-        alert("Choisis au moins un groupe.");
-        return;
-      }
-      show("player-screen");
-      renderPlayers();
-    };
-
-    $("back").onclick = () => show("group-screen");
-    $("search").oninput = renderPlayers;
-
-    $("select-all").onclick = () => {
-      players.filter(p => selectedGroups.has(p.group))
-        .forEach(p => excludedPlayers.delete(p.id));
-      renderPlayers();
-    };
-
-    $("deselect-all").onclick = () => {
-      players.filter(p => selectedGroups.has(p.group))
-        .forEach(p => excludedPlayers.add(p.id));
-      renderPlayers();
-    };
-
-    $("start").onclick = () => {
-      const count = players.filter(p =>
-        selectedGroups.has(p.group) &&
-        !excludedPlayers.has(p.id)
-      ).length;
-      $("game-info").textContent =
-        count + " joueurs prêts pour le classement.";
-      show("game-screen");
-    };
-
-    renderGroups();
-    updateCount();
-    fetch("./players.json")
-  .then(response => {
-    if (!response.ok) throw new Error("Fichier introuvable");
-    return response.json();
-  })
-  .then(data => {
-    players = data.players;
-    renderGroups();
-    updateCount();
-  })
-  .catch(error => {
-    console.error(error);
-    alert("Impossible de charger les effectifs.");
+  $("groups").querySelectorAll("input").forEach(input => {
+    input.addEventListener("change", () => {
+      input.checked ? selectedGroups.add(input.value) : selectedGroups.delete(input.value);
+    });
   });
-  </script>
+}
+
+function renderPlayers() {
+  const q = $("search").value.toLocaleLowerCase("fr");
+  const list = database.players.filter(p =>
+    selectedGroups.has(p.group) &&
+    p.name.toLocaleLowerCase("fr").includes(q)
+  );
+
+  $("players").innerHTML = list.map(p => `
+    <label class="player">
+      <input type="checkbox" data-id="${escapeHTML(p.id)}"
+      ${excludedPlayers.has(p.id) ? "" : "checked"}>
+      <span><strong>${escapeHTML(p.name)}</strong><br>
+      <small>${escapeHTML(p.position || "Joueur")}</small></span>
+    </label>
+  `).join("");
+
+  $("players").querySelectorAll("input").forEach(input => {
+    input.addEventListener("change", () => {
+      input.checked ? excludedPlayers.delete(input.dataset.id) : excludedPlayers.add(input.dataset.id);
+      updateCount();
+    });
+  });
+  updateCount();
+}
+
+function getSelected() {
+  return database.players.filter(p =>
+    selectedGroups.has(p.group) && !excludedPlayers.has(p.id)
+  );
+}
+
+function updateCount() {
+  const count = getSelected().length;
+  $("count").textContent = count + " joueur(s) sélectionné(s)";
+  $("start").disabled = count < 2;
+}
+
+function renderGame() {
+  const state = session.getState();
+
+  if (state.done) {
+    renderResults(state.ranking);
+    return;
+  }
+
+  const {a,b} = state.duel;
+  $("name-a").textContent = a.name;
+  $("name-b").textContent = b.name;
+  $("position-a").textContent = a.position || "";
+  $("position-b").textContent = b.position || "";
+  $("avatar-a").textContent = a.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2);
+  $("avatar-b").textContent = b.name.split(/\s+/).map(x=>x[0]).join("").slice(0,2);
+
+  $("game-count").textContent =
+    state.comparisons + " duel(s) effectué(s) • " +
+    state.totalPlayers + " joueurs";
+
+  const estimated = Math.max(1, state.totalPlayers * Math.ceil(Math.log2(state.totalPlayers)));
+  $("progress").style.width =
+    Math.min(95, state.comparisons / estimated * 100) + "%";
+
+  save();
+  show("game-screen");
+}
+
+function choose(choice) {
+  session.choose(choice);
+  save();
+  renderGame();
+}
+
+function renderResults(ranking) {
+  $("result-count").textContent = ranking.length + " joueurs classés";
+  $("ranking").innerHTML = ranking.map(item => `
+    <div class="result-row">
+      <span class="rank">${item.rank}.</span>
+      <strong>${escapeHTML(item.player.name)}</strong>
+      <small>${escapeHTML(item.player.position || "")}</small>
+    </div>
+  `).join("");
+  localStorage.removeItem(STORAGE);
+  show("result-screen");
+}
+
+$("next").onclick = () => {
+  if (!selectedGroups.size) return alert("Choisis au moins un groupe.");
+  show("player-screen");
+  renderPlayers();
+};
+
+$("back").onclick = () => show("group-screen");
+$("search").oninput = renderPlayers;
+
+$("select-all").onclick = () => {
+  database.players.filter(p=>selectedGroups.has(p.group))
+    .forEach(p=>excludedPlayers.delete(p.id));
+  renderPlayers();
+};
+
+$("deselect-all").onclick = () => {
+  database.players.filter(p=>selectedGroups.has(p.group))
+    .forEach(p=>excludedPlayers.add(p.id));
+  renderPlayers();
+};
+
+$("start").onclick = () => {
+  activePlayers = getSelected();
+  if (activePlayers.length < 2) return;
+  session = createSession(activePlayers);
+  save();
+  renderGame();
+};
+
+$("choose-a").onclick = () => choose("a");
+$("choose-b").onclick = () => choose("b");
+$("tie").onclick = () => choose("tie");
+
+$("undo").onclick = () => {
+  session.undo();
+  save();
+  renderGame();
+};
+
+$("quit").onclick = () => {
+  if (confirm("Quitter cette partie ? La progression restera sauvegardée.")) {
+    show("group-screen");
+  }
+};
+
+$("new-ranking").onclick = () => {
+  session = null;
+  activePlayers = [];
+  excludedPlayers.clear();
+  show("group-screen");
+  renderGroups();
+};
+
+$("copy-ranking").onclick = async () => {
+  const rows = [...$("ranking").querySelectorAll(".result-row")];
+  const content = "Classement FCSM\n" + rows.map(row=>row.innerText.replace("\n"," ")).join("\n");
+  try {
+    await navigator.clipboard.writeText(content);
+    alert("Classement copié !");
+  } catch {
+    alert("Copie indisponible sur ce navigateur.");
+  }
+};
+
+async function init() {
+  try {
+    const response = await fetch("./players.json");
+    if (!response.ok) throw new Error("players.json introuvable");
+    database = await response.json();
+
+    if (!database.groups || !database.players) {
+      throw new Error("Structure de la base incorrecte");
+    }
+
+    selectedGroups = new Set(database.groups.map(g=>g.id));
+    renderGroups();
+    show("group-screen");
+
+    const saved = JSON.parse(localStorage.getItem(STORAGE) || "null");
+    if (saved && saved.players?.length >= 2) {
+      const byId = new Map(database.players.map(p=>[p.id,p]));
+      const restored = saved.players.map(id=>byId.get(id)).filter(Boolean);
+      if (restored.length >= 2) {
+        const restoredSession = createSession(restored, saved.answers || []);
+        if (!restoredSession.getState().done) {
+          if (confirm("Une partie précédente a été trouvée. Veux-tu la reprendre ?")) {
+            activePlayers = restored;
+            session = restoredSession;
+            renderGame();
+          }
+        }
+      }
+    }
+  } catch(error) {
+    $("load-message").textContent = "Erreur : " + error.message;
+  }
+}
+
+init();
+</script>
 </body>
 </html>

@@ -1,6 +1,12 @@
 
 /* FCSM PLAYER SORTER
-   Tri fusion stable avec égalités indirectement départageables */
+   Moteur de préférences indirectes
+   - Aucun système de points
+   - Égalités directes
+   - Départages indirects
+   - Rangs partagés
+   - Détection des cycles contradictoires
+*/
 
 export function createSession(players, savedAnswers = []) {
   let answers = [...savedAnswers];
@@ -9,122 +15,151 @@ export function createSession(players, savedAnswers = []) {
     return [a.id, b.id].sort().join("|");
   }
 
-  function calculate() {
-    const decisions = new Map(
-      answers.map(item => [
-        pairKey(item.a, item.b),
-        item.choice
-      ])
+  function analyze() {
+    const n = players.length;
+    const index = new Map(players.map((p, i) => [p.id, i]));
+
+    const reach = Array.from(
+      { length: n },
+      () => Array(n).fill(false)
     );
 
-    function sort(list) {
-      if (list.length <= 1) {
-        return { result: list };
+    const ties = new Set();
+
+    for (const answer of answers) {
+      const i = index.get(answer.a.id);
+      const j = index.get(answer.b.id);
+
+      if (i === undefined || j === undefined) continue;
+
+      if (answer.choice === "a") {
+        reach[i][j] = true;
+      } else if (answer.choice === "b") {
+        reach[j][i] = true;
+      } else if (answer.choice === "tie") {
+        ties.add(pairKey(answer.a, answer.b));
       }
-
-      const middle = Math.floor(list.length / 2);
-      const left = sort(list.slice(0, middle));
-
-      if (left.pending) return left;
-
-      const right = sort(list.slice(middle));
-
-      if (right.pending) return right;
-
-      return merge(left.result, right.result);
     }
 
-    function merge(left, right) {
-      const result = [];
-      let i = 0;
-      let j = 0;
-
-      while (i < left.length && j < right.length) {
-        const a = left[i];
-        const b = right[j];
-
-        const choice = decisions.get(pairKey(a, b));
-
-        if (!choice) {
-          return {
-            pending: { a, b },
-            result: null
-          };
-        }
-
-        if (choice === "a") {
-          result.push(a);
-          i++;
-        } else if (choice === "b") {
-          result.push(b);
-          j++;
-        } else if (choice === "tie") {
-          // Égalité : on conserve l'ordre initial.
-          // L'autre joueur sera comparé aux suivants.
-          result.push(a);
-          i++;
-        } else {
-          throw new Error("Réponse de duel invalide");
+    // Fermeture transitive :
+    // A > B et B > C impliquent A > C.
+    for (let k = 0; k < n; k++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (reach[i][k] && reach[k][j]) {
+            reach[i][j] = true;
+          }
         }
       }
+    }
+
+    // Détection des préférences contradictoires.
+    const cycleNodes = new Set();
+
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (reach[i][j] && reach[j][i]) {
+          cycleNodes.add(players[i].id);
+          cycleNodes.add(players[j].id);
+        }
+      }
+    }
+
+    if (cycleNodes.size) {
+      const conflictingAnswer = [...answers].reverse().find(
+        answer =>
+          answer.choice !== "tie" &&
+          cycleNodes.has(answer.a.id) &&
+          cycleNodes.has(answer.b.id)
+      );
 
       return {
-        result: result.concat(
-          left.slice(i),
-          right.slice(j)
-        )
+        conflict: true,
+        duel: conflictingAnswer
+          ? { a: conflictingAnswer.a, b: conflictingAnswer.b }
+          : {
+              a: players.find(p => cycleNodes.has(p.id)),
+              b: players.find(p => cycleNodes.has(p.id) &&
+                p.id !== [...cycleNodes][0])
+            }
       };
     }
 
-    const sorted = sort([...players]);
+    // Recherche du prochain duel réellement nécessaire.
+    // Une préférence indirecte suffit à éviter un nouveau duel.
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const a = players[i];
+        const b = players[j];
 
-    if (sorted.pending) {
-      return {
-        done: false,
-        duel: sorted.pending
-      };
+        if (reach[i][j] || reach[j][i]) continue;
+        if (ties.has(pairKey(a, b))) continue;
+
+        return {
+          done: false,
+          duel: { a, b }
+        };
+      }
+    }
+
+    // Classement par niveaux de préférence.
+    // Chaque niveau regroupe les joueurs qui ne sont
+    // devancés par aucun joueur restant.
+    const remaining = new Set(players.map((p, i) => i));
+    const ranking = [];
+    let position = 1;
+
+    while (remaining.size) {
+      const level = [];
+
+      for (const i of remaining) {
+        let hasPredecessor = false;
+
+        for (const j of remaining) {
+          if (reach[j][i]) {
+            hasPredecessor = true;
+            break;
+          }
+        }
+
+        if (!hasPredecessor) {
+          level.push(i);
+        }
+      }
+
+      // Sécurité supplémentaire contre un cycle.
+      if (!level.length) {
+        return {
+          conflict: true,
+          done: false,
+          duel: null
+        };
+      }
+
+      level.sort((a, b) => a - b);
+
+      for (const i of level) {
+        ranking.push({
+          rank: position,
+          player: players[i]
+        });
+        remaining.delete(i);
+      }
+
+      position += level.length;
     }
 
     return {
       done: true,
-      ranking: buildRanking(sorted.result, answers)
+      ranking
     };
   }
 
-  function buildRanking(sorted, history) {
-    const tiedPairs = new Set(
-      history
-        .filter(item => item.choice === "tie")
-        .map(item => pairKey(item.a, item.b))
-    );
-
-    const ranking = [];
-    let rank = 1;
-
-    sorted.forEach((player, index) => {
-      if (index > 0) {
-        const previous = sorted[index - 1];
-        const key = pairKey(previous, player);
-
-        // Une égalité est conservée si les joueurs
-        // restent côte à côte dans le classement.
-        if (!tiedPairs.has(key)) {
-          rank = index + 1;
-        }
-      }
-
-      ranking.push({
-        rank,
-        player
-      });
-    });
-
-    return ranking;
-  }
-
   function getState() {
+    const result = analyze();
+
     return {
-      ...calculate(),
+      ...result,
       answers: [...answers],
       comparisons: answers.length,
       totalPlayers: players.length
@@ -132,14 +167,29 @@ export function createSession(players, savedAnswers = []) {
   }
 
   function choose(choice) {
-    const state = calculate();
-
-    if (state.done || !state.duel) {
-      throw new Error("Aucun duel en attente");
-    }
-
     if (!["a", "b", "tie"].includes(choice)) {
       throw new Error("Choix invalide");
+    }
+
+    const state = analyze();
+
+    if (state.done || !state.duel) {
+      throw new Error("Aucun duel disponible");
+    }
+
+    const key = pairKey(state.duel.a, state.duel.b);
+
+    // Si un cycle est détecté, le dernier choix impliqué
+    // peut être corrigé directement.
+    if (state.conflict) {
+      const previous = [...answers].reverse().find(
+        answer => pairKey(answer.a, answer.b) === key
+      );
+
+      if (previous) {
+        previous.choice = choice;
+        return getState();
+      }
     }
 
     answers.push({
@@ -152,10 +202,7 @@ export function createSession(players, savedAnswers = []) {
   }
 
   function undo() {
-    if (answers.length > 0) {
-      answers.pop();
-    }
-
+    if (answers.length) answers.pop();
     return getState();
   }
 

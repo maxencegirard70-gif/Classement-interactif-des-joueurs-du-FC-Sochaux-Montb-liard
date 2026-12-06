@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#092b59">
+  <title>FCSM Player Sorter</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f5f8;
+      color: #17243a;
+    }
+    header {
+      background: #092b59;
+      color: white;
+      text-align: center;
+      padding: 32px 16px;
+      border-bottom: 7px solid #f5cf25;
+    }
+    header h1 {
+      margin: 0;
+      color: #f5cf25;
+      font-size: clamp(26px, 6vw, 42px);
+    }
+    header p { margin-bottom: 0; }
+    main {
+      max-width: 760px;
+      margin: 28px auto;
+      padding: 0 16px;
+    }
+    .panel {
+      background: white;
+      padding: 24px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      box-shadow: 0 3px 14px #0000000c;
+    }
+    .group {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px;
+      border: 1px solid #dce2ea;
+      border-radius: 10px;
+      margin: 10px 0;
+      cursor: pointer;
+    }
+    button {
+      background: #092b59;
+      color: white;
+      border: 0;
+      padding: 13px 20px;
+      border-radius: 9px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .yellow { background: #f5cf25; color: #092b59; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .hidden { display: none; }
+    input[type="search"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ccd4df;
+      border-radius: 9px;
+      margin: 12px 0;
+    }
+    .player {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid #eee;
+    }
+    footer { text-align: center; padding: 24px; color: #657187; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>FCSM PLAYER SORTER</h1>
+    <p>Classe ton effectif du FC Sochaux-Montbéliard</p>
+  </header>
+
+  <main>
+    <section class="panel" id="group-screen">
+      <h2>1. Choisis tes groupes</h2>
+      <p>Sélectionne les catégories à intégrer au classement.</p>
+      <div id="groups"></div>
+      <button class="yellow" id="next">Choisir les joueurs</button>
+    </section>
+
+    <section class="panel hidden" id="player-screen">
+      <h2>2. Personnalise ton effectif</h2>
+      <input id="search" type="search"
+        placeholder="Rechercher un joueur...">
+      <div class="actions">
+        <button id="select-all">Tout sélectionner</button>
+        <button id="deselect-all">Tout retirer</button>
+      </div>
+      <div id="players"></div>
+      <p id="count"></p>
+      <div class="actions">
+        <button id="back">Retour</button>
+        <button class="yellow" id="start">Lancer le classement</button>
+      </div>
+    </section>
+
+    <section class="panel hidden" id="game-screen">
+      <h2>3. Ton classement</h2>
+      <p>Le moteur de comparaison sera activé avec les effectifs vérifiés.</p>
+      <p id="game-info"></p>
+    </section>
+  </main>
+
+  <footer>Allez Sochaux ! 💛💙</footer>
+
+  <script>
+    const categories = [
+      { id: "pro", name: "Équipe première" },
+      { id: "espoirs", name: "Groupe Espoirs" },
+      { id: "u19", name: "U19" },
+      { id: "u17", name: "U17" }
+    ];
+
+    // Les effectifs seront ajoutés dans la prochaine étape.
+    const players = [];
+
+    const selectedGroups = new Set(categories.map(g => g.id));
+    const excludedPlayers = new Set();
+
+    const $ = id => document.getElementById(id);
+
+    function show(id) {
+      ["group-screen", "player-screen", "game-screen"]
+        .forEach(screen => $(screen).classList.add("hidden"));
+      $(id).classList.remove("hidden");
+    }
+
+    function renderGroups() {
+      $("groups").innerHTML = categories.map(g => `
+        <label class="group">
+          <span>${g.name}</span>
+          <input type="checkbox" value="${g.id}"
+            ${selectedGroups.has(g.id) ? "checked" : ""}>
+        </label>
+      `).join("");
+
+      $("groups").querySelectorAll("input").forEach(input => {
+        input.addEventListener("change", () => {
+          input.checked
+            ? selectedGroups.add(input.value)
+            : selectedGroups.delete(input.value);
+        });
+      });
+    }
+
+    function renderPlayers() {
+      const query = $("search").value.toLowerCase();
+      const filtered = players.filter(p =>
+        selectedGroups.has(p.group) &&
+        p.name.toLowerCase().includes(query)
+      );
+
+      $("players").innerHTML = filtered.map(p => `
+        <label class="player">
+          <input type="checkbox" data-id="${p.id}"
+            ${!excludedPlayers.has(p.id) ? "checked" : ""}>
+          <span>${p.name}</span>
+        </label>
+      `).join("");
+
+      $("players").querySelectorAll("input").forEach(input => {
+        input.addEventListener("change", () => {
+          input.checked
+            ? excludedPlayers.delete(input.dataset.id)
+            : excludedPlayers.add(input.dataset.id);
+          updateCount();
+        });
+      });
+      updateCount();
+    }
+
+    function updateCount() {
+      const count = players.filter(p =>
+        selectedGroups.has(p.group) &&
+        !excludedPlayers.has(p.id)
+      ).length;
+      $("count").textContent = count + " joueur(s) sélectionné(s)";
+      $("start").disabled = count < 2;
+    }
+
+    $("next").onclick = () => {
+      if (!selectedGroups.size) {
+        alert("Choisis au moins un groupe.");
+        return;
+      }
+      show("player-screen");
+      renderPlayers();
+    };
+
+    $("back").onclick = () => show("group-screen");
+    $("search").oninput = renderPlayers;
+
+    $("select-all").onclick = () => {
+      players.filter(p => selectedGroups.has(p.group))
+        .forEach(p => excludedPlayers.delete(p.id));
+      renderPlayers();
+    };
+
+    $("deselect-all").onclick = () => {
+      players.filter(p => selectedGroups.has(p.group))
+        .forEach(p => excludedPlayers.add(p.id));
+      renderPlayers();
+    };
+
+    $("start").onclick = () => {
+      const count = players.filter(p =>
+        selectedGroups.has(p.group) &&
+        !excludedPlayers.has(p.id)
+      ).length;
+      $("game-info").textContent =
+        count + " joueurs prêts pour le classement.";
+      show("game-screen");
+    };
+
+    renderGroups();
+    updateCount();
+  </script>
+</body>
+</html>

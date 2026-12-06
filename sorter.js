@@ -1,6 +1,6 @@
 
 /* FCSM PLAYER SORTER
-   Moteur de tri fusion avec égalités et annulation */
+   Tri fusion stable avec égalités indirectement départageables */
 
 export function createSession(players, savedAnswers = []) {
   let answers = [...savedAnswers];
@@ -11,30 +11,45 @@ export function createSession(players, savedAnswers = []) {
 
   function calculate() {
     const decisions = new Map(
-      answers.map(item => [pairKey(item.a, item.b), item.choice])
+      answers.map(item => [
+        pairKey(item.a, item.b),
+        item.choice
+      ])
     );
 
     function sort(list) {
-      if (list.length <= 1) return { result: list };
+      if (list.length <= 1) {
+        return { result: list };
+      }
 
       const middle = Math.floor(list.length / 2);
       const left = sort(list.slice(0, middle));
+
       if (left.pending) return left;
 
       const right = sort(list.slice(middle));
+
       if (right.pending) return right;
 
+      return merge(left.result, right.result);
+    }
+
+    function merge(left, right) {
       const result = [];
       let i = 0;
       let j = 0;
 
-      while (i < left.result.length && j < right.result.length) {
-        const a = left.result[i];
-        const b = right.result[j];
+      while (i < left.length && j < right.length) {
+        const a = left[i];
+        const b = right[j];
+
         const choice = decisions.get(pairKey(a, b));
 
         if (!choice) {
-          return { pending: { a, b }, result: null };
+          return {
+            pending: { a, b },
+            result: null
+          };
         }
 
         if (choice === "a") {
@@ -44,16 +59,19 @@ export function createSession(players, savedAnswers = []) {
           result.push(b);
           j++;
         } else if (choice === "tie") {
-          result.push(a, b);
+          // Égalité : on conserve l'ordre initial.
+          // L'autre joueur sera comparé aux suivants.
+          result.push(a);
           i++;
-          j++;
+        } else {
+          throw new Error("Réponse de duel invalide");
         }
       }
 
       return {
         result: result.concat(
-          left.result.slice(i),
-          right.result.slice(j)
+          left.slice(i),
+          right.slice(j)
         )
       };
     }
@@ -61,7 +79,10 @@ export function createSession(players, savedAnswers = []) {
     const sorted = sort([...players]);
 
     if (sorted.pending) {
-      return { done: false, duel: sorted.pending };
+      return {
+        done: false,
+        duel: sorted.pending
+      };
     }
 
     return {
@@ -77,21 +98,28 @@ export function createSession(players, savedAnswers = []) {
         .map(item => pairKey(item.a, item.b))
     );
 
-    const results = [];
+    const ranking = [];
     let rank = 1;
 
     sorted.forEach((player, index) => {
       if (index > 0) {
         const previous = sorted[index - 1];
-        if (!tiedPairs.has(pairKey(previous, player))) {
+        const key = pairKey(previous, player);
+
+        // Une égalité est conservée si les joueurs
+        // restent côte à côte dans le classement.
+        if (!tiedPairs.has(key)) {
           rank = index + 1;
         }
       }
 
-      results.push({ rank, player });
+      ranking.push({
+        rank,
+        player
+      });
     });
 
-    return results;
+    return ranking;
   }
 
   function getState() {
@@ -124,8 +152,10 @@ export function createSession(players, savedAnswers = []) {
   }
 
   function undo() {
-    if (!answers.length) return getState();
-    answers.pop();
+    if (answers.length > 0) {
+      answers.pop();
+    }
+
     return getState();
   }
 
@@ -134,5 +164,10 @@ export function createSession(players, savedAnswers = []) {
     return getState();
   }
 
-  return { getState, choose, undo, reset };
+  return {
+    getState,
+    choose,
+    undo,
+    reset
+  };
 }
